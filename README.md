@@ -65,6 +65,6 @@ docs/        Diyagramlar, raporlar ve API listesi
 | Proje Yöneticisi / Sistem Analisti | Feyzanur Lök |
 | Veritabanı Geliştiricisi | Muratcan Asarkaya |
 | Backend Geliştirici A | Sidrah Süleyman  |
-| Backend Geliştirici B | |
+| Backend Geliştirici B | Feyzanur Lök|
 | Arayüz Tasarımcısı / Web Geliştirici | Bilal Hoser |
 | Test Uzmanı | Doğukan Karakışlak |
