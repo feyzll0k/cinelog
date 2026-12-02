@@ -88,7 +88,7 @@ def login():
         with get_db_cursor() as cursor:
             cursor.execute(
                 """
-                SELECT user_id, username, email, password_hash, role
+                SELECT user_id, username, email, password_hash, role, account_status
                 FROM users
                 WHERE username = %s OR email = %s
                 """,
@@ -98,6 +98,9 @@ def login():
 
         if user is None or not check_password_hash(user["password_hash"], password):
             return jsonify({"error": "Kullanıcı adı veya şifre hatalı."}), 401
+
+        if user["account_status"] != "active":
+            return jsonify({"error": "Hesabınız askıya alınmıştır."}), 403
         session.clear()
         session["user_id"] = user["user_id"]
         session["username"] = user["username"]

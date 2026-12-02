@@ -1,6 +1,6 @@
 # CineLog — Kalite Güvence (QA), Test Planı ve Sonuç Raporu
 
-Bu doküman CineLog projesi kapsamında belirlenen Fonksiyonel Olmayan Gereksinimleri (`SCRUM-29`), Bug İş Akışı ve Sprint 1 Test Senaryolarını (`SCRUM-23`) ve Test Yürütme Sonuçlarını (`SCRUM-32`) içermektedir.
+Bu doküman CineLog projesi kapsamında belirlenen Fonksiyonel Olmayan Gereksinimleri (`SCRUM-29`), Bug İş Akışı ve Sprint Test Senaryolarını (`SCRUM-23`) ve Test Yürütme Sonuçlarını (`SCRUM-32`) içermektedir.
 
 ---
 
@@ -12,10 +12,10 @@ Bu doküman CineLog projesi kapsamında belirlenen Fonksiyonel Olmayan Gereksini
 * **Veritabanı Sorgu Verimliliği:** Puanlama (`ratings`), inceleme (`reviews`) ve sosyal akış (`follows`) sorgularında PK/FK indeksleri kullanılarak gecikme önlenmelidir.
 
 ### B. Güvenlik ve Erişim Kontrolü
-* **Parola Güvenliği:** Kullanıcı şifreleri `users.password_hash` alanında güvenli hash algoritmaları (bcrypt/Argon2) ile saklanmalıdır.
-* **Rol Tabanlı Yetkilendirme (RBAC):** `users.role` ve `users.account_status` alanları doğrultusunda; aktif olmayan hesaplar işlem yapamamalı, inceleme moderasyonu (`reviews.moderated_by`) ve şikayet çözme (`reports.resolved_by`) uç noktalarına yalnızca yetkili roller erişebilmelidir.
+* **Parola Güvenliği:** Kullanıcı şifreleri `users.password_hash` alanında güvenli hash algoritmaları (`pbkdf2:sha256`) ile saklanmalıdır.
+* **Rol Tabanlı Yetkilendirme (RBAC):** `users.role` ve `users.account_status` alanları doğrultusunda; aktif olmayan (`suspended`) hesaplar giriş yapamamalı ve aktif oturumları reddedilmelidir. İnceleme moderasyonu (`reviews.moderated_by`) ve şikayet çözme (`reports.resolved_by`) uç noktalarına yalnızca yetkili roller erişebilmelidir.
 * **Veri Doğrulama:** `username` (maks. 30 karakter), `email` (maks. 254 karakter) ve puanlama aralığı (`ratings.score`) hem frontend hem de backend tarafında doğrulanmalıdır.
-* **Gizlilik Kontrolü:** Özel olarak işaretlenen kullanıcı listeleri (`user_lists.visibility`) liste sahibi dışındaki kullanıcılar tarafından görüntülenememelidir.
+* **Gizlilik Kontrolü:** Özel olarak işaretlenen kullanıcı listeleri (`user_lists.visibility = 'private'`) liste sahibi dışındaki kullanıcılar tarafından görüntülenememelidir.
 
 ### C. Kullanılabilirlik
 * **Spoiler Koruması:** `reviews.contains_spoiler` değeri `true` olan incelemeler arayüzde varsayılan olarak gizli/bulanık gösterilmelidir.
@@ -46,18 +46,21 @@ Bu doküman CineLog projesi kapsamında belirlenen Fonksiyonel Olmayan Gereksini
 
 ---
 
-## 3. Test Yürütme Tablosu ve Mevcut Durum (`SCRUM-32`)
+## 3. Test Yürütme Tablosu ve Güncel Durum (`SCRUM-32`)
 
 | Test ID | İlgili Görev / Modül | Test Senaryosu | Test Katmanı | Beklenen Sonuç | Gerçekleşen Durum | Statü |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TC-01** | `SCRUM-5` / Veritabanı | Tablo şemaları, PK/FK ilişkileri ve `NOT NULL` kısıtlamalarının doğrulanması | Database | Tüm tablolar (`users`, `movies`, `ratings`, `reviews`, `user_lists`, `reports`) şemaya uygun oluşturulmalı. | Veritabanı şeması ve bağlantı havuzu (`db.py`) hatasız doğrulandı. | **PASS** |
-| **TC-02** | `SCRUM-5` / TMDB Sync | TMDB API üzerinden film, tür ve oyuncu verilerinin senkronize edilmesi | Backend / Script | Film verileri `tmdb_id` ile çekilip `movies`, `genres`, `actors` tablolarına kaydedilmeli. | Senkronizasyon betikleri ve veritabanı eşleşmesi başarıyla çalıştı. | **PASS** |
+| **TC-01** | `SCRUM-5` / Veritabanı | Tablo şemaları, PK/FK ilişkileri ve `NOT NULL` kısıtlamalarının doğrulanması | Database | Tüm tablolar (`users`, `movies`, `ratings`, `reviews`, `user_lists`, `reports`) şemaya uygun oluşturulmalı. | Veritabanı şeması, bağlantı havuzu (`db.py`) ve idempotent `seed.sql` hatasız doğrulandı. | **PASS** |
+| **TC-02** | `SCRUM-5` & `SCRUM-18` / TMDB Sync | TMDB API üzerinden film, tür ve oyuncu verilerinin tekil ve toplu senkronizasyonu | Backend / Script | Film verileri `tmdb_id` ile çekilip `movies`, `genres`, `actors` tablolarına kaydedilmeli. | `scripts/test_tmdb.py` ve `scripts/seed_tmdb.py` (40 film, 19 tür) hatasız tamamlandı. | **PASS** |
 | **TC-03** | `SCRUM-20` / Film Rotaları | Film listeleme, arama ve detay uç noktalarının (`routes`) yanıt kontrolü | Backend API | Geçerli film ID veya arama sorgusunda HTTP 200 ve eksiksiz JSON verisi dönmeli. | Film rotaları beklenen JSON yapısını ve HTTP 200 yanıtını döndürdü. | **PASS** |
-| **TC-04** | `SCRUM-21` / Puanlama | Kullanıcının bir filme puan (`ratings.score`) vermesi ve mevcut puanını güncellemesi | Backend API | Yeni puan eklenmeli; aynı kullanıcı tekrar puan verdiğinde güncelleme yapılmalı. | Puan ekleme ve güncelleme uç noktaları veri bütünlüğünü koruyarak çalıştı. | **PASS** |
-| **TC-05** | `SCRUM-21` / İnceleme | Spoiler bayrağı (`contains_spoiler`) ile film incelemesi (`reviews`) oluşturulması | Backend API | İnceleme metni (`body`) ve spoiler durumu `reviews` tablosuna doğru kaydedilmeli. | İnceleme kaydı ve `contains_spoiler` alanı veritabanına doğru işlendi. | **PASS** |
-| **TC-06** | `SCRUM-21` / Listeler | İzleme listesi (`watchlist`) ve özel kullanıcı listesi (`user_lists`) işlemleri | Backend API | Kullanıcı listeye film ekleyebilmeli ve `visibility` ayarı saklanabilmeli. | Liste oluşturma ve öğe ekleme uç noktaları beklenen şekilde çalıştı. | **PASS** |
-| **TC-07** | Auth / Güvenlik | Geçersiz veri, eksik zorunlu alan ve yetkisiz erişim denemeleri | Backend API | Hatalı isteklerde sistem çökmeden HTTP 400/401/403 durum kodları dönmeli. | Hata yakalama ve doğrulama kontrolleri başarıyla doğrulandı. | **PASS** |
-| **TC-08** | Frontend Entegrasyonu | Kullanıcı arayüzü üzerinden kayıt, giriş, film puanlama ve spoiler gizleme akışı | End-to-End (UI) | Arayüz ekranları backend API'leri ile uçtan uca hatasız haberleşmeli. | `frontend` geliştirme süreci devam ettiği için arayüz testleri sıradaki sprinte planlandı. | **PENDING** |
+| **TC-04** | `SCRUM-21` / Puanlama | Kullanıcının bir filme puan (`ratings.score`) vermesi ve mevcut puanını güncellemesi | Backend API | Yeni puan eklenmeli; aynı kullanıcı tekrar puan verdiğinde güncelleme yapılmalı. | Puan ekleme, güncelleme ve `movie_rating_stats` ortalama hesabı doğrulandı. | **PASS** |
+| **TC-05** | `SCRUM-21` & `SCRUM-27` / İnceleme | Spoiler bayrağı (`contains_spoiler`) ile film incelemesi oluşturma ve güncelleme | Backend API | İnceleme metni (`body`) ve spoiler durumu `reviews` tablosuna doğru kaydedilmeli. | İnceleme ekleme (`201`) ve güncelleme (`200`) veritabanına doğru işlendi. | **PASS** |
+| **TC-06** | `SCRUM-21` & `SCRUM-27` / Listeler | İzleme listesi (`watchlist`), özel liste güncelleme ve topluluk listeleri | Backend API | Kullanıcı listeye film ekleyebilmeli, düzenleyebilmeli ve `public` listeler listelenebilmeli. | Watchlist, özel liste CRUD ve `/api/lists/public` uç noktaları doğrulandı. | **PASS** |
+| **TC-07** | `SCRUM-19` / Auth & Güvenlik | Geçersiz veri, eksik zorunlu alan ve yetkisiz erişim denemeleri | Backend API | Hatalı isteklerde sistem çökmeden HTTP 400/401/403 durum kodları dönmeli. | Üyenin moderasyon erişimi (`403`) ve doğrulama kontrolleri doğrulandı. | **PASS** |
+| **TC-08** | `SCRUM-11` / Frontend Entegrasyonu | Kullanıcı arayüzü üzerinden kayıt, giriş, film arama, detay, puanlama ve spoiler gizleme akışı | End-to-End (UI) | Arayüz (`index.html`, `style.css`, `app.js`) backend API'leri ile hatasız haberleşmeli. | Flask sunum (`200 OK`) ve canlı tarayıcı ekran görüntüleri doğrulandı. | **PASS** |
+| **TC-09** | `SCRUM-25` / Takip & Akış | Kullanıcı arama, herkese açık profil, takip etme ve `activity_events` akışı | Backend API & UI | Takip edilen üyelerin aktiviteleri kronolojik akışta görünmeli. | `scripts/test_api.py` içinde kullanıcı arama, profil, takip ve akış testleri geçti. | **PASS** |
+| **TC-10** | `SCRUM-26` / Şikâyet & Moderasyon | Şikâyet oluşturma, mükerrer açık şikâyet engeli (`409`), inceleme gizleme ve reddetme | Backend API & UI | Gizlenen inceleme yayından kalkmalı, mükerrer açık şikâyet reddedilmeli. | İnceleme gizleme, liste şikâyeti reddetme ve `409` kontrolü doğrulandı. | **PASS** |
+| **TC-11** | `SCRUM-26` / Yönetici RBAC | Yönetici tarafından hesabın askıya alınması (`suspended`) ve tekrar aktifleştirilmesi | Backend API & UI | Askıya alınan kullanıcının aktif oturumu ve yeni girişi `403` ile engellenmeli. | Askıya alma (`403` login + `403` session) ve aktifleştirme (`200`) doğrulandı. | **PASS** |
 
 ### Açık Hata (Bug) Kapatma Özeti
-Mevcut sprint kapsamında Jira panosunda açıkta bekleyen bir `Bug` kaydı bulunmamaktadır. Frontend geliştirmeleri tamamlandığında `TC-08` ve devamındaki uçtan uca arayüz testleri yürütülecektir.
+Mevcut sürüm kapsamında tüm test senaryoları (`TC-01` – `TC-11`) **PASS** durumundadır ve Jira panosunda açıkta bekleyen bir `Bug` kaydı bulunmamaktadır.
