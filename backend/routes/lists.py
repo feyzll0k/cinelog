@@ -162,6 +162,32 @@ def create_list():
         return jsonify({"error": "Liste oluşturulamadı."}), 500
 
 
+@lists_bp.route("/lists/public", methods=["GET"])
+def get_public_lists():
+    try:
+        with get_db_cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT l.list_id, l.user_id, u.username, l.name, l.description,
+                       l.visibility, l.created_at, l.updated_at,
+                       COUNT(li.movie_id) AS movie_count
+                FROM user_lists l
+                JOIN users u ON u.user_id = l.user_id
+                LEFT JOIN list_items li ON li.list_id = l.list_id
+                WHERE l.visibility = 'public'
+                  AND u.account_status = 'active'
+                GROUP BY l.list_id, u.username
+                ORDER BY l.updated_at DESC
+                LIMIT 50
+                """
+            )
+            lists = [dict(row) for row in cursor.fetchall()]
+
+        return jsonify({"lists": lists}), 200
+    except Exception:
+        return jsonify({"error": "Herkese açık listeler alınamadı."}), 500
+
+
 @lists_bp.route("/lists/<int:list_id>", methods=["GET"])
 def get_list_detail(list_id):
     try:

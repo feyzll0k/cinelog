@@ -7,6 +7,143 @@ from backend.services.tmdb import build_image_url
 social_bp = Blueprint("social", __name__)
 
 
+@social_bp.route("/users", methods=["GET"])
+def search_users():
+    q = (request.args.get("q") or "").strip()
+    viewer_id = session.get("user_id")
+
+    try:
+        with get_db_cursor() as cursor:
+            if q:
+                like_q = f"%{q}%"
+                cursor.execute(
+                    """
+                    SELECT u.user_id,
+                           u.username,
+                           u.display_name,
+                           u.bio,
+                           u.role,
+                           (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.user_id) AS follower_count,
+                           (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.user_id AND r.status = 'published') AS review_count,
+                           CASE
+                               WHEN %s IS NULL THEN FALSE
+                               ELSE EXISTS (
+                                   SELECT 1 FROM follows f2
+                                   WHERE f2.follower_id = %s AND f2.followed_id = u.user_id
+                               )
+                           END AS is_following
+                    FROM users u
+                    WHERE u.account_status = 'active'
+                      AND (u.username ILIKE %s OR COALESCE(u.display_name, '') ILIKE %s)
+                    ORDER BY follower_count DESC, u.username ASC
+                    LIMIT 50
+                    """,
+                    (viewer_id, viewer_id, like_q, like_q),
+                )
+            else:
+                cursor.execute(
+                    """
+                    SELECT u.user_id,
+                           u.username,
+                           u.display_name,
+                           u.bio,
+                           u.role,
+                           (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.user_id) AS follower_count,
+                           (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.user_id AND r.status = 'published') AS review_count,
+                           CASE
+                               WHEN %s IS NULL THEN FALSE
+                               ELSE EXISTS (
+                                   SELECT 1 FROM follows f2
+                                   WHERE f2.follower_id = %s AND f2.followed_id = u.user_id
+                               )
+                           END AS is_following
+                    FROM users u
+                    WHERE u.account_status = 'active'
+                    ORDER BY follower_count DESC, u.username ASC
+                    LIMIT 50
+                    """,
+                    (viewer_id, viewer_id),
+                )
+            users = [dict(row) for row in cursor.fetchall()]
+
+        return jsonify({"users": users}), 200
+    except Exception:
+        return jsonify({"error": "Kullanıcılar alınamadı."}), 500
+
+
+@social_bp.route("/users/<int:user_id>", methods=["GET"])
+def get_public_profile(user_id):
+    viewer_id = session.get("user_id")
+    try:
+        with get_db_cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT u.user_id,
+                       u.username,
+                       u.display_name,
+                       u.bio,
+                       u.created_at,
+                       (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.user_id) AS follower_count,
+                       (SELECT COUNT(*) FROM follows f WHERE f.follower_id = u.user_id) AS following_count,
+                       CASE
+                           WHEN %s IS NULL THEN FALSE
+                           ELSE EXISTS (
+                               SELECT 1 FROM follows f2
+                               WHERE f2.follower_id = %s AND f2.followed_id = u.user_id
+                           )
+                       END AS is_following
+                FROM users u
+                WHERE u.user_id = %s AND u.account_status = 'active'
+                """,
+                (viewer_id, viewer_id, user_id),
+            )
+            profile = cursor.fetchone()
+            if not profile:
+                return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+
+            cursor.execute(
+                """
+                SELECT l.list_id, l.name, l.description, l.visibility, l.created_at,
+                       COUNT(li.movie_id) AS movie_count
+                FROM user_lists l
+                LEFT JOIN list_items li ON li.list_id = l.list_id
+                WHERE l.user_id = %s AND l.visibility = 'public'
+                GROUP BY l.list_id
+                ORDER BY l.updated_at DESC
+                """,
+                (user_id,),
+            )
+            public_lists = [dict(row) for row in cursor.fetchall()]
+
+            cursor.execute(
+                """
+                SELECT r.review_id, r.body, r.contains_spoiler, r.created_at,
+                       m.tmdb_id, m.title AS movie_title, m.poster_path,
+                       rt.score AS user_score
+                FROM reviews r
+                JOIN movies m ON m.movie_id = r.movie_id
+                LEFT JOIN ratings rt ON rt.user_id = r.user_id AND rt.movie_id = r.movie_id
+                WHERE r.user_id = %s AND r.status = 'published'
+                ORDER BY r.created_at DESC
+                LIMIT 10
+                """,
+                (user_id,),
+            )
+            recent_reviews = []
+            for row in cursor.fetchall():
+                item = dict(row)
+                item["poster_url"] = build_image_url(item.get("poster_path"), size="w185")
+                recent_reviews.append(item)
+
+        return jsonify({
+            "user": dict(profile),
+            "public_lists": public_lists,
+            "recent_reviews": recent_reviews,
+        }), 200
+    except Exception:
+        return jsonify({"error": "Kullanıcı profili alınamadı."}), 500
+
+
 @social_bp.route("/follow/<int:target_user_id>", methods=["POST"])
 @login_required
 def follow_user(target_user_id):

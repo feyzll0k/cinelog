@@ -29,6 +29,7 @@
                 <button class="nav-btn" data-view="feed" onclick="switchView('feed')">Akış</button>
                 <button class="nav-btn" data-view="lists" onclick="switchView('lists')">Listelerim</button>
                 <button class="nav-btn" data-view="profile" onclick="switchView('profile')">Profil</button>
+                <button class="nav-btn" id="nav-moderation-btn" data-view="moderation" style="display:none;" onclick="switchView('moderation')">Moderasyon</button>
             </nav>
 
             <div class="auth-area" id="auth-area">
@@ -40,6 +41,8 @@
     <main class="container">
         <!-- KEŞFET / ARAMA -->
         <section id="view-discover" class="view-section active">
+            <div id="discover-feed-strip"></div>
+
             <div class="section-header">
                 <div>
                     <h1 class="section-title">Keşfet</h1>
@@ -65,9 +68,22 @@
             <div class="section-header">
                 <div>
                     <h1 class="section-title">Sosyal Akış</h1>
-                    <p class="section-subtitle">Takip ettiğiniz sinemaseverlerin son puanları, incelemeleri ve listeleri</p>
+                    <p class="section-subtitle">Sinemaseverleri takip edin, son puanları ve incelemeleri anlık görün</p>
                 </div>
             </div>
+
+            <div class="panel" style="margin-bottom:1.75rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+                    <h3 style="font-size:1rem; color:var(--white);">Sinemaseverleri Keşfet & Takip Et</h3>
+                    <form onsubmit="searchUsers(event)" style="display:flex; gap:0.5rem;">
+                        <input type="text" id="user-search-input" placeholder="Kullanıcı ara..." style="padding:0.45rem 0.85rem;">
+                        <button type="submit" class="btn-secondary">Ara</button>
+                    </form>
+                </div>
+                <div id="users-directory" class="users-grid"></div>
+            </div>
+
+            <h3 style="font-size:1.1rem; margin-bottom:1rem; color:var(--white);">Takip Ettiklerinden Aktiviteler</h3>
             <div id="feed-content"></div>
         </section>
 
@@ -75,8 +91,8 @@
         <section id="view-lists" class="view-section">
             <div class="section-header">
                 <div>
-                    <h1 class="section-title">Listelerim</h1>
-                    <p class="section-subtitle">İzleme listeniz ve özel film koleksiyonlarınız</p>
+                    <h1 class="section-title">Listelerim & Topluluk</h1>
+                    <p class="section-subtitle">İzleme listeniz, özel koleksiyonlarınız ve herkese açık topluluk listeleri</p>
                 </div>
             </div>
 
@@ -114,6 +130,25 @@
                 </div>
             </div>
             <div id="profile-content"></div>
+        </section>
+
+        <!-- MODERASYON & YÖNETİCİ PANELİ -->
+        <section id="view-moderation" class="view-section">
+            <div class="section-header">
+                <div>
+                    <h1 class="section-title">Moderasyon & Yönetim Paneli</h1>
+                    <p class="section-subtitle">Şikâyet edilen inceleme ve listeleri karara bağlayın, kullanıcı rollerini yönetin</p>
+                </div>
+                <div class="segmented" id="mod-status-tabs">
+                    <button class="seg-btn active" data-status="open" onclick="setModerationStatus('open')">Açık</button>
+                    <button class="seg-btn" data-status="resolved" onclick="setModerationStatus('resolved')">Çözüldü</button>
+                    <button class="seg-btn" data-status="dismissed" onclick="setModerationStatus('dismissed')">Reddedildi</button>
+                    <button class="seg-btn" data-status="all" onclick="setModerationStatus('all')">Tümü</button>
+                </div>
+            </div>
+
+            <div id="moderation-reports-content" style="margin-bottom:2.5rem;"></div>
+            <div id="moderation-users-content"></div>
         </section>
     </main>
 
@@ -156,7 +191,36 @@
         </div>
     </div>
 
-    <!-- FILM DETAIL / LIST DETAIL MODAL -->
+    <!-- REPORT MODAL -->
+    <div id="report-modal" class="modal-backdrop" onclick="if(event.target === this) closeReportModal()">
+        <div class="modal-card">
+            <button class="modal-close" onclick="closeReportModal()">×</button>
+            <h3 style="font-size:1.2rem; color:var(--white); margin-bottom:0.35rem;">İçeriği Şikâyet Et</h3>
+            <p id="report-target-label" style="color:var(--text-muted); font-size:0.86rem; margin-bottom:1.25rem;"></p>
+
+            <form onsubmit="submitReport(event)">
+                <div class="form-group">
+                    <label>Şikâyet Sebebi</label>
+                    <select id="report-reason" required>
+                        <option value="spam">Spam / Reklam</option>
+                        <option value="abuse">Hakaret / Uygunsuz İçerik</option>
+                        <option value="spoiler">Uyarılmamış Spoiler</option>
+                        <option value="other">Diğer</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Açıklama (Opsiyonel)</label>
+                    <textarea id="report-details" rows="3" placeholder="Moderatörler için kısa açıklama..."></textarea>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+                    <button type="button" class="btn-secondary" onclick="closeReportModal()">Vazgeç</button>
+                    <button type="submit" class="btn-danger">Şikâyeti Gönder</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FILM DETAIL / LIST DETAIL / USER PROFILE MODAL -->
     <div id="detail-modal" class="modal-backdrop" onclick="if(event.target === this) closeDetailModal()">
         <div class="modal-card wide">
             <button class="modal-close" onclick="closeDetailModal()">×</button>
